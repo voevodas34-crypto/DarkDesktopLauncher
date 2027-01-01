@@ -65,7 +65,23 @@ jobs:
 
           PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-
+      - name: Fix Compose annotations
+        run: |
+          FILE="$PROJECT_DIR/app/src/main/java/com/darkdesktop/launcher/MainActivity.kt"
+          python3 - "$FILE" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, encoding="utf-8").read()
+          s = s.replace(
+              "@Composable\nfun DarkDesktopApp()",
+              "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nfun DarkDesktopApp()"
+          )
+          s = s.replace(
+              "@Composable\nprivate fun AppTile(",
+              "@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun AppTile("
+          )
+          open(p, "w", encoding="utf-8").write(s)
+          PY
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
         working-directory: ${{ env.PROJECT_DIR }}
