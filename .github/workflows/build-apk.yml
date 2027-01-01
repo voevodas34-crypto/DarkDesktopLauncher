@@ -1,95 +1,34 @@
-name: Build Dark Desktop Launcher APK
+
+name: Build Dark Desktop APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-
-permissions:
-  contents: read
+    paths:
+      - 'DarkDesktopLauncher-2.2-source.zip'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - name: Unpack project
+        run: |
+          unzip -o DarkDesktopLauncher-2.2-source.zip -d .
+          PROJECT_DIR="$(find . -maxdepth 3 -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Extract and fix project
-        run: |
-          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | sort | head -n 1)
-          mkdir project
-          unzip -q "$ARCHIVE" -d project
-
-          APP_GRADLE=$(find project -path '*/app/build.gradle.kts' -print -quit)
-
-          if [ -z "$APP_GRADLE" ]; then
-            echo "Файл app/build.gradle.kts не найден"
-            exit 1
-          fi
-
-          python3 - "$APP_GRADLE" <<'PY'
-          import sys
-          path = sys.argv[1]
-          with open(path, encoding="utf-8") as f:
-              content = f.read()
-
-          settings = """
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          """
-
-          content = content.replace("android {", "android {\n" + settings, 1)
-
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(content)
-          PY
-
-          PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-      - name: Fix Compose annotations
-        run: |
-          FILE="$PROJECT_DIR/app/src/main/java/com/darkdesktop/launcher/MainActivity.kt"
-          python3 - "$FILE" <<'PY'
-          import sys
-          p = sys.argv[1]
-          s = open(p, encoding="utf-8").read()
-          s = s.replace(
-              "@Composable\nfun DarkDesktopApp()",
-              "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nfun DarkDesktopApp()"
-          )
-          s = s.replace(
-              "@Composable\nprivate fun AppTile(",
-              "@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun AppTile("
-          )
-          open(p, "w", encoding="utf-8").write(s)
-          PY
+      - uses: gradle/actions/setup-gradle@v4
       - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug
         working-directory: ${{ env.PROJECT_DIR }}
-
+        run: gradle assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DarkDesktopLauncher-APK
-          path: project/**/app-debug.apk
+          name: DarkDesktopLauncher-2.2-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
