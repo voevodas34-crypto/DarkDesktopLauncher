@@ -3,7 +3,7 @@ name: Build Dark Desktop Launcher APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,17 +16,6 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Extract project archive
-        run: |
-          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          if [ -z "$ARCHIVE" ]; then
-            echo "ZIP archive not found"
-            exit 1
-          fi
-          mkdir project
-          unzip -q "$ARCHIVE" -d project
-          echo "PROJECT_DIR=project/DarkDesktopLauncher" >> $GITHUB_ENV
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -38,14 +27,53 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Extract and fix project
+        run: |
+          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | sort | head -n 1)
+          mkdir project
+          unzip -q "$ARCHIVE" -d project
+
+          APP_GRADLE=$(find project -path '*/app/build.gradle.kts' -print -quit)
+
+          if [ -z "$APP_GRADLE" ]; then
+            echo "Файл app/build.gradle.kts не найден"
+            exit 1
+          fi
+
+          python3 - "$APP_GRADLE" <<'PY'
+          import sys
+          path = sys.argv[1]
+          with open(path, encoding="utf-8") as f:
+              content = f.read()
+
+          settings = """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+
+          content = content.replace("android {", "android {\n" + settings, 1)
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(content)
+          PY
+
+          PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
       - name: Build APK
-        working-directory: project/DarkDesktopLauncher
         run: gradle --no-daemon :app:assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DarkDesktopLauncher-debug-apk
-          path: project/DarkDesktopLauncher/app/build/outputs/apk/debug/app-debug.apk
+          name: DarkDesktopLauncher-APK
+          path: project/**/app-debug.apk
           if-no-files-found: error
           retention-days: 14
