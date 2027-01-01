@@ -1,34 +1,39 @@
-
 name: Build Dark Desktop APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DarkDesktopLauncher-2.2-source.zip'
+      - 'DarkDesktopLauncher-2.3-source.zip'
       - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Unpack project
         run: |
-          unzip -o DarkDesktopLauncher-2.2-source.zip -d .
+          unzip -o DarkDesktopLauncher-2.3-source.zip -d .
           PROJECT_DIR="$(find . -maxdepth 3 -name settings.gradle.kts -printf '%h\n' | head -n 1)"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
+
       - name: Build APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DarkDesktopLauncher-2.2-APK
+          name: DarkDesktopLauncher-2.3-APK
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
