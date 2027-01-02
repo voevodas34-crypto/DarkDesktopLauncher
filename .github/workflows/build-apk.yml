@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - DarkDesktopLauncher-3.0-source.zip
+      -  DarkDesktopLauncher-3.0-source.zip
       - '.github/workflows/build-apk.yml'
 
 jobs:
