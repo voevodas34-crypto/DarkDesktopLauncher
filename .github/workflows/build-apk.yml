@@ -16,9 +16,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Extract project
-        run: |unzip -o DarkDesktopLauncher-4.0-source.zip -d project-src
+        run: |unzip -o
           mkdir -p project-src
-          unzip -o DarkDesktopLauncher-3.0-source.zip -d proje
+         unzip -o DarkDesktopLauncher-3.0-source.zip -d project-src 
           PROJECT_DIR="$(find project-src -type f -name settings.gradle.kts -print -quit | xargs dirname)"
           echo "Project directory: $PROJECT_DIR"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
